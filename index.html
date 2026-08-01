@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>試験対策カウントダウン＆学習スケジュール</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes countDown { from{transform:scale(1.05)}to{transform:scale(1)} }
+    .count-anim { animation: countDown 0.3s ease; }
+    .progress-bar { transition: width 0.5s ease; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)} }
+    .fade-up { animation: fadeUp 0.25s ease; }
+  </style>
+</head>
+<body class="min-h-screen bg-indigo-50 text-gray-800">
+
+<header class="bg-indigo-700 text-white py-5 px-4 shadow-md">
+  <div class="max-w-2xl mx-auto">
+    <h1 class="text-2xl font-bold tracking-tight">📅 試験対策カウントダウン</h1>
+    <p class="text-indigo-200 text-sm mt-1">試験日から逆算して毎日の学習量を自動計算</p>
+  </div>
+</header>
+
+<main class="max-w-2xl mx-auto p-4 mt-4 space-y-5">
+
+  <!-- 試験設定 -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-gray-700 mb-4 text-base">🎯 試験の設定</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="sm:col-span-2">
+        <label for="examName" class="text-xs text-gray-500 mb-1 block font-medium">試験名</label>
+        <input type="text" id="examName" placeholder="例: TOEIC L&R 2026年10月" maxlength="100"
+          aria-label="試験名"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      </div>
+      <div>
+        <label for="examDate" class="text-xs text-gray-500 mb-1 block font-medium">試験日 <span class="text-red-500">*</span></label>
+        <input type="date" id="examDate"
+          aria-label="試験日"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      </div>
+      <div>
+        <label for="studyDaysPerWeek" class="text-xs text-gray-500 mb-1 block font-medium">週の学習日数</label>
+        <select id="studyDaysPerWeek" aria-label="週の学習日数"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-white">
+          <option value="7">7日（毎日）</option>
+          <option value="6">6日</option>
+          <option value="5" selected>5日（平日のみ）</option>
+          <option value="4">4日</option>
+          <option value="3">3日</option>
+          <option value="2">2日</option>
+          <option value="1">1日</option>
+        </select>
+      </div>
+    </div>
+    <button onclick="saveExamSettings()"
+      aria-label="試験設定を保存する"
+      class="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2 rounded-lg transition text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+      設定を保存
+    </button>
+  </section>
+
+  <!-- カウントダウン -->
+  <section id="countdownSection" class="hidden">
+    <div class="bg-indigo-700 text-white rounded-xl shadow p-6 text-center">
+      <p id="examNameDisplay" class="text-indigo-200 text-sm mb-1"></p>
+      <div class="flex items-baseline justify-center gap-2">
+        <span id="daysLeft" class="text-7xl font-black count-anim">--</span>
+        <span class="text-2xl font-semibold text-indigo-200">日</span>
+      </div>
+      <p class="text-indigo-200 text-sm mt-1">試験まで</p>
+      <p id="examDateDisplay" class="text-indigo-300 text-xs mt-2"></p>
+    </div>
+
+    <!-- 進捗サマリ -->
+    <div class="grid grid-cols-3 gap-3 mt-3">
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <p class="text-xs text-gray-500 mb-1">有効学習日数</p>
+        <p id="effectiveDays" class="text-xl font-bold text-indigo-700">-</p>
+        <p class="text-xs text-gray-400">残り日</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <p class="text-xs text-gray-500 mb-1">科目数</p>
+        <p id="subjectCount" class="text-xl font-bold text-indigo-700">0</p>
+        <p class="text-xs text-gray-400">科目</p>
+      </div>
+      <div class="bg-white rounded-xl shadow p-4 text-center">
+        <p class="text-xs text-gray-500 mb-1">全体進捗</p>
+        <p id="totalProgress" class="text-xl font-bold text-green-600">0%</p>
+        <p class="text-xs text-gray-400">完了</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 科目追加 -->
+  <section class="bg-white rounded-xl shadow p-5">
+    <h2 class="font-semibold text-gray-700 mb-4 text-base">📚 科目を追加</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="sm:col-span-1">
+        <label for="subjectName" class="text-xs text-gray-500 mb-1 block font-medium">科目名 <span class="text-red-500">*</span></label>
+        <input type="text" id="subjectName" placeholder="例: 語彙" maxlength="50"
+          aria-label="科目名"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      </div>
+      <div>
+        <label for="totalPages" class="text-xs text-gray-500 mb-1 block font-medium">総ページ数 <span class="text-red-500">*</span></label>
+        <input type="number" id="totalPages" placeholder="例: 200" min="1" max="99999"
+          aria-label="総ページ数"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      </div>
+      <div>
+        <label for="currentPage" class="text-xs text-gray-500 mb-1 block font-medium">現在ページ</label>
+        <input type="number" id="currentPage" placeholder="例: 45" min="0" max="99999"
+          aria-label="現在のページ数"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      </div>
+    </div>
+    <p id="subjectError" class="text-red-500 text-xs mt-2 hidden" role="alert"></p>
+    <button onclick="addSubject()"
+      aria-label="科目を追加する"
+      class="mt-3 bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-2 rounded-lg transition text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+      科目を追加
+    </button>
+  </section>
+
+  <!-- 科目一覧 -->
+  <section id="subjectSection">
+    <h2 class="font-semibold text-gray-700 mb-3 text-base">📋 科目別進捗</h2>
+    <div id="subjectList" class="space-y-3"></div>
+    <div id="noSubjects" class="text-center py-8 text-gray-400">
+      <p class="text-3xl mb-2">📖</p>
+      <p class="text-sm">科目を追加するとここに表示されます</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- ページ更新ページ入力モーダル -->
+<div id="progressModal" class="fixed inset-0 bg-black/50 flex items-center justify-center hidden z-50" role="dialog" aria-modal="true" aria-labelledby="progressModalTitle">
+  <div class="bg-white rounded-xl shadow-xl p-6 max-w-sm w-full mx-4">
+    <h3 id="progressModalTitle" class="font-semibold text-gray-800 mb-1">進捗を更新</h3>
+    <p id="progressModalSubject" class="text-sm text-gray-500 mb-3"></p>
+    <div class="flex items-center gap-2 mb-4">
+      <label for="newPageInput" class="text-sm text-gray-600 shrink-0">現在ページ:</label>
+      <input type="number" id="newPageInput" min="0"
+        aria-label="現在のページ数を入力"
+        class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      <span id="progressModalTotal" class="text-sm text-gray-400 shrink-0"></span>
+    </div>
+    <div class="flex gap-2 justify-end">
+      <button onclick="closeProgressModal()" aria-label="キャンセル"
+        class="bg-gray-100 hover:bg-gray-200 text-gray-600 px-4 py-2 rounded-lg text-sm transition focus:outline-none focus:ring-2 focus:ring-gray-400">キャンセル</button>
+      <button id="saveProgressBtn" aria-label="進捗を保存"
+        class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm transition focus:outline-none focus:ring-2 focus:ring-indigo-400">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'exam_countdown_v1';
+  let state = { examName:'', examDate:'', studyDaysPerWeek:5, subjects:[] };
+  let progressTargetId = null;
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) state = JSON.parse(raw);
+    } catch {}
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function escapeHtml(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function saveExamSettings() {
+    const examDate = document.getElementById('examDate').value;
+    if (!examDate) { alert('試験日を選択してください'); return; }
+    state.examName = document.getElementById('examName').value.trim() || '試験';
+    state.examDate = examDate;
+    state.studyDaysPerWeek = parseInt(document.getElementById('studyDaysPerWeek').value, 10);
+    save();
+    render();
+  }
+
+  function getDaysLeft() {
+    if (!state.examDate) return null;
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const exam = new Date(state.examDate + 'T00:00:00');
+    const diff = Math.ceil((exam - today) / (1000*60*60*24));
+    return diff;
+  }
+
+  function getEffectiveDays() {
+    const days = getDaysLeft();
+    if (days === null) return 0;
+    if (days <= 0) return 0;
+    return Math.round(days * (state.studyDaysPerWeek / 7));
+  }
+
+  const WEEKDAYS = ['日','月','火','水','木','金','土'];
+
+  function render() {
+    if (state.examDate) {
+      document.getElementById('countdownSection').classList.remove('hidden');
+      document.getElementById('examName').value = state.examName;
+      document.getElementById('examDate').value = state.examDate;
+      document.getElementById('studyDaysPerWeek').value = state.studyDaysPerWeek;
+
+      const days = getDaysLeft();
+      const effective = getEffectiveDays();
+      const dEl = document.getElementById('daysLeft');
+      dEl.textContent = days !== null ? (days >= 0 ? days : '0') : '--';
+      dEl.classList.remove('count-anim');
+      void dEl.offsetWidth;
+      dEl.classList.add('count-anim');
+
+      document.getElementById('examNameDisplay').textContent = state.examName;
+      if (state.examDate) {
+        const d = new Date(state.examDate + 'T00:00:00');
+        document.getElementById('examDateDisplay').textContent =
+          `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${WEEKDAYS[d.getDay()]}）`;
+      }
+      document.getElementById('effectiveDays').textContent = effective;
+      document.getElementById('subjectCount').textContent = state.subjects.length;
+
+      // 全体進捗
+      if (state.subjects.length > 0) {
+        const totalRemaining = state.subjects.reduce((s,x)=>s+(x.total-Math.min(x.current,x.total)),0);
+        const totalAll = state.subjects.reduce((s,x)=>s+x.total,0);
+        const pct = totalAll > 0 ? Math.round(((totalAll-totalRemaining)/totalAll)*100) : 0;
+        document.getElementById('totalProgress').textContent = pct + '%';
+      } else {
+        document.getElementById('totalProgress').textContent = '0%';
+      }
+    } else {
+      document.getElementById('countdownSection').classList.add('hidden');
+    }
+
+    renderSubjects();
+  }
+
+  function renderSubjects() {
+    const list = document.getElementById('subjectList');
+    const none = document.getElementById('noSubjects');
+    const effective = getEffectiveDays();
+
+    if (state.subjects.length === 0) {
+      list.innerHTML = '';
+      none.classList.remove('hidden');
+      return;
+    }
+    none.classList.add('hidden');
+
+    list.innerHTML = state.subjects.map(s => {
+      const cur = Math.min(s.current, s.total);
+      const remaining = s.total - cur;
+      const pct = s.total > 0 ? Math.round((cur/s.total)*100) : 0;
+      const perDay = effective > 0 && remaining > 0 ? Math.ceil(remaining / effective) : (remaining === 0 ? 0 : null);
+      const barColor = pct >= 100 ? 'bg-green-500' : pct >= 60 ? 'bg-blue-500' : pct >= 30 ? 'bg-yellow-500' : 'bg-red-400';
+
+      return `
+      <div class="bg-white rounded-xl shadow p-4 fade-up">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-semibold text-gray-800 text-sm">${escapeHtml(s.name)}</span>
+          <div class="flex gap-1.5">
+            <button onclick="openProgressModal('${s.id}')" aria-label="${escapeHtml(s.name)}の進捗を更新"
+              class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-600 px-2 py-1 rounded-lg transition focus:outline-none focus:ring-1 focus:ring-indigo-400">更新</button>
+            <button onclick="deleteSubject('${s.id}')" aria-label="${escapeHtml(s.name)}を削除"
+              class="text-xs bg-red-50 hover:bg-red-100 text-red-500 px-2 py-1 rounded-lg transition focus:outline-none focus:ring-1 focus:ring-red-400">削除</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 mb-2">
+          <div class="flex-1 bg-gray-100 rounded-full h-3 overflow-hidden" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${escapeHtml(s.name)}の進捗">
+            <div class="progress-bar h-full ${barColor} rounded-full" style="width:${pct}%"></div>
+          </div>
+          <span class="text-sm font-bold text-gray-700 shrink-0">${pct}%</span>
+        </div>
+        <div class="flex gap-4 text-xs text-gray-500 flex-wrap">
+          <span>進捗: <strong class="text-gray-700">${cur}</strong> / ${s.total} ページ</span>
+          <span>残り: <strong class="text-gray-700">${remaining}</strong> ページ</span>
+          ${perDay !== null
+            ? `<span>1日あたり: <strong class="${perDay > 50 ? 'text-red-600' : perDay > 20 ? 'text-yellow-600' : 'text-green-600'}">${perDay} ページ/日</strong></span>`
+            : (effective === 0 ? '<span class="text-yellow-600">試験日を設定してください</span>' : '')
+          }
+          ${pct >= 100 ? '<span class="text-green-600 font-semibold">✓ 完了!</span>' : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function addSubject() {
+    const name = document.getElementById('subjectName').value.trim();
+    const total = parseInt(document.getElementById('totalPages').value, 10);
+    const current = parseInt(document.getElementById('currentPage').value, 10) || 0;
+    const errEl = document.getElementById('subjectError');
+
+    if (!name) { errEl.textContent = '科目名を入力してください'; errEl.classList.remove('hidden'); return; }
+    if (!total || total < 1) { errEl.textContent = '総ページ数を1以上で入力してください'; errEl.classList.remove('hidden'); return; }
+    if (current < 0 || current > total) { errEl.textContent = '現在ページが範囲外です'; errEl.classList.remove('hidden'); return; }
+    errEl.classList.add('hidden');
+
+    state.subjects.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+      name, total, current
+    });
+    save();
+    document.getElementById('subjectName').value = '';
+    document.getElementById('totalPages').value = '';
+    document.getElementById('currentPage').value = '';
+    render();
+  }
+
+  function deleteSubject(id) {
+    state.subjects = state.subjects.filter(s=>s.id!==id);
+    save();
+    render();
+  }
+
+  function openProgressModal(id) {
+    const s = state.subjects.find(x=>x.id===id);
+    if (!s) return;
+    progressTargetId = id;
+    document.getElementById('progressModalTitle').textContent = '進捗を更新';
+    document.getElementById('progressModalSubject').textContent = s.name;
+    document.getElementById('newPageInput').value = s.current;
+    document.getElementById('progressModalTotal').textContent = `/ ${s.total}`;
+    document.getElementById('newPageInput').max = s.total;
+    document.getElementById('progressModal').classList.remove('hidden');
+    document.getElementById('newPageInput').focus();
+    document.getElementById('saveProgressBtn').onclick = () => {
+      const val = parseInt(document.getElementById('newPageInput').value, 10);
+      if (isNaN(val) || val < 0) { alert('有効なページ数を入力してください'); return; }
+      const idx = state.subjects.findIndex(x=>x.id===progressTargetId);
+      if (idx>=0) state.subjects[idx].current = Math.min(val, state.subjects[idx].total);
+      save();
+      render();
+      closeProgressModal();
+    };
+  }
+
+  function closeProgressModal() {
+    document.getElementById('progressModal').classList.add('hidden');
+    progressTargetId = null;
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    load();
+    if (state.examDate) render();
+    document.addEventListener('keydown', e => { if(e.key==='Escape') closeProgressModal(); });
+    // Enterキーで進捗保存
+    document.getElementById('newPageInput').addEventListener('keydown', e=>{
+      if(e.key==='Enter') document.getElementById('saveProgressBtn').click();
+    });
+  });
+</script>
+</body>
+</html>
